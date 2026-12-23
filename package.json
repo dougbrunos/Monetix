@@ -1,0 +1,9 @@
+{
+  "name": "monetix",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Painel local que monta vídeos animados por código, passo a passo",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node painel.js", "test": "node --test" }
+}
