@@ -2,7 +2,7 @@
 import { suave, elipse, Pena } from './pena.js'
 import { rgb, mistura, distancia } from './tinta.js'
 import { trilha, mola, continuidade } from './curvas.js'
-import { linhaDoTempo, legendas, separa } from './roteiro.js'
+import { TONS, linhaDoTempo, legendas, separa } from './roteiro.js'
 import { ELENCO, EXPRESSOES, GESTOS, desenhaPersonagem, rostoEm, pisca } from './personagem.js'
 import { OBJETOS } from './objetos.js'
 import { LUGARES, Palco, sorte } from './mundo.js'
@@ -51,11 +51,12 @@ export function normaliza(p) {
     movimento: { curva: Array.isArray(m.curva) && m.curva.length === 4 ? m.curva.map((v, i) => num(v, i % 2 ? -.5 : 0, i % 2 ? 1.5 : 1, .5)) : typeof m.curva === 'string' ? m.curva : 'chegada', sobreposicao: num(m.sobreposicao, 0, 1.5, .7), deriva: num(m.deriva, 0, .4, .14), mao: num(m.mao, 0, 1, .35) },
     legenda: { max: Math.round(num(l.max, 1, 4, 3)), y: num(l.y, .3, .82, p.formato === 'horizontal' ? .82 : .66), tamanho: num(l.tamanho, .5, 1.6, 1), ligada: l.ligada !== false },
     som: { clima: um(s.clima, CLIMAS, 'travesso'), musica: num(s.musica, -40, 0, -20), efeitos: num(s.efeitos, -40, 0, -10), pausa: s.pausa !== false },
-    historia: { texto: txt(h.texto), titulo: txt(h.titulo, 160), fontes: txt(h.fontes), referencia: txt(h.referencia, 8000), ideias: Array.isArray(h.ideias) ? h.ideias.slice(0, 20) : [] },
-    correcoes: Array.isArray(p.correcoes) ? p.correcoes : [], canal: obj(p.canal),
+    fala: { ritmo: num(obj(p.fala).ritmo, .75, 1.3, 1), pausas: num(obj(p.fala).pausas, 0, 2, 1) },
+    historia: { assunto: txt(h.assunto, 2000), texto: txt(h.texto), titulo: txt(h.titulo, 160), fontes: txt(h.fontes), referencia: txt(h.referencia, 8000), ideias: Array.isArray(h.ideias) ? h.ideias.slice(0, 20) : [] },
+    correcoes: Array.isArray(p.correcoes) ? p.correcoes : [], canal: obj(p.canal), narrador: txt(p.narrador, 80), // voz do Voicebox; 'eu' grava a pessoa, vazio usa a mais usada
     cenas: (Array.isArray(p.cenas) ? p.cenas : []).filter(c => c && separa(txt(c.texto)).length).slice(0, 80).map(c => {
       const e = obj(c.efeito)
-      return { texto: txt(c.texto, 600), descricao: txt(c.descricao, 400), lugar: um(c.lugar, LUGARES, 'cidade'), hora: ['dia', 'tarde', 'noite'].includes(c.hora) ? c.hora : 'dia', camera: um(c.camera, CAMERAS, 'aproxima'), chega: txt(c.chega, 40), troca: um(c.troca, TROCAS, 'objeto'), versao: num(c.versao, 0, 1e6, 0),
+      return { texto: txt(c.texto, 600), descricao: txt(c.descricao, 400), lugar: um(c.lugar, LUGARES, 'cidade'), hora: ['dia', 'tarde', 'noite'].includes(c.hora) ? c.hora : 'dia', camera: um(c.camera, CAMERAS, 'aproxima'), chega: txt(c.chega, 40), troca: um(c.troca, TROCAS, 'objeto'), tom: um(c.tom, TONS, ''), pausa: num(c.pausa, 0, 2, null), versao: num(c.versao, 0, 1e6, 0),
         efeito: { tipo: um(e.tipo, EFEITOS, 'nenhum'), palavra: txt(e.palavra, 40), texto: txt(e.texto, 24) },
         atores: (Array.isArray(c.atores) ? c.atores : []).slice(0, 8).map(a => { a = obj(a); return { quem: um(a.quem, elenco, primeiro), gesto: um(a.gesto, GESTOS, 'parado'), expressao: expressao(a.expressao), depois: a.depois ? expressao(a.depois) : null, x: num(a.x, -8, 8, null), y: num(a.y, -1.5, 8, null), vira: num(a.vira, -1, 1, null), fala: !!a.fala } }),
         objetos: (Array.isArray(c.objetos) ? c.objetos : []).slice(0, 12).map(o => { o = obj(o); return { tipo: um(o.tipo, todos, 'caixote'), x: num(o.x, -30, 30, 1.4), y: num(o.y, -1.5, 60, 1), z: num(o.z, 0, 20, 0), esc: num(o.esc, .2, 6, 1), anda: num(o.anda, -6, 6, 0), vira: !!o.vira } }) }
@@ -152,8 +153,8 @@ export function revisa(p, tl) {
   const s = [], diz = (cena, grave, t) => s.push({ cena, grave, t }), C = p.cenas
   C.forEach((c, i) => {
     const d = tl.cenas[i].b - tl.cenas[i].a, m = medeCamera(p, tl, i), ant = C[i - 1], x = JSON.stringify(c.atores[0]?.expressao)
-    if (d > 4) diz(i, 1, `Dura ${d.toFixed(1).replace('.', ',')} s. Divida em duas: o ideal é de 2 a 3 s.`)
-    if (d < .7) diz(i, 1, `Dura só ${d.toFixed(1).replace('.', ',')} s. Junte com a vizinha.`)
+    if (d > 6.5) diz(i, 1, `Dura ${d.toFixed(1).replace('.', ',')} s. Divida em duas: o ideal é de 3 a 5 s.`)
+    if (d < 1.2) diz(i, 1, `Dura só ${d.toFixed(1).replace('.', ',')} s. Junte com a vizinha.`)
     if (m.parado > .6) diz(i, 1, 'A câmera fica parada. Aumente a deriva ou troque o movimento.')
     else if (m.razao < .1) diz(i, 0, 'A câmera quase para no meio. Aumente a sobreposição.')
     if (ant && ant.camera === c.camera) diz(i, 0, 'Mesmo movimento de câmera da cena anterior.')
@@ -162,7 +163,7 @@ export function revisa(p, tl) {
     if (!c.atores.length && !c.objetos.length) diz(i, 1, 'Cenário vazio. Ponha alguém ou alguma coisa em cena.')
     if (c.atores.length > 4) diz(i, 0, 'Muita gente para uma tela de celular.')
   })
-  if (C.length && tl.cenas[0].b - tl.cenas[0].a > 2.6) diz(0, 0, 'A primeira cena decide se a pessoa fica. Deixe com menos de 2,6 s.')
+  if (C.length && tl.cenas[0].b - tl.cenas[0].a > 4.5) diz(0, 0, 'A primeira cena decide se a pessoa fica. Deixe com menos de 4,5 s.')
   if (C.length > 3 && !C.some(c => c.efeito.tipo !== 'nenhum')) diz(0, 0, 'Nenhuma cena tem efeito. Marque ao menos a virada.')
   if (p.formato === 'vertical' && p.legenda.y > .76) diz(-1, 1, 'A legenda está na área dos botões do Shorts e do Reels. Suba.')
   const pal = p.estilo.paleta; for (let a = 0; a < pal.length; a++) for (let b = a + 1; b < pal.length; b++) if (distancia(pal[a], pal[b]) < .07) diz(-1, 0, `Duas cores da paleta são quase iguais (${pal[a]} e ${pal[b]}).`)

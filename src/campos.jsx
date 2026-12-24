@@ -1,5 +1,6 @@
 // Campos e peças pequenas usadas em todos os passos, montados com os componentes de components/ui.
 import { useEffect, useId, useRef, useState } from 'react'
+import { SparklesIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -77,7 +78,7 @@ export function Arquivo({ rotulo, aceita, ao, className, ...p }) {
 }
 /** Botão que fica parado enquanto há uma tarefa rodando. */
 export const Pesado = ({ ao, disabled, ...p }) => <Button variant="outline" disabled={disabled || !!E.tarefa} onClick={tenta(ao)} {...p} />
-export const Claude = ({ tarefa, titulo, extra, ...p }) => <Pesado ao={() => pede(tarefa, titulo, extra)} {...p} />
+export const Claude = ({ tarefa, extra, children, ...p }) => <Pesado ao={() => pede(tarefa, extra)} {...p}><SparklesIcon />{children}</Pesado>
 /** Botão com desenho em cima e nome embaixo. */
 export const Figura = ({ ativo, className, ...p }) => <Button variant="outline" aria-pressed={ativo} className={cn('grid h-auto min-w-0 justify-items-stretch gap-1 p-1.5 pb-2 whitespace-normal aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary', className)} {...p} />
 

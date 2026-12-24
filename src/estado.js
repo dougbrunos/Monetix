@@ -5,11 +5,12 @@ import * as C from '../nucleo/cena.js'
 import { linhaDoTempo } from '../nucleo/roteiro.js'
 
 export const E = {
-  tela: 'abrindo', videos: [], modelos: [], sis: null, bib: { personagens: {}, objetos: {}, estilos: {} },
+  tela: 'abrindo', videos: [], modelos: [], sis: null, vozes: undefined, // vozes do Voicebox; null quando ele está fechado
+  bib: { personagens: {}, objetos: {}, estilos: {} },
   P: null, V: null, tl: null, leg: [], passo: 1, salvo: 'Salvo', // P é o projeto salvo; V, a versão normalizada que desenha
   cenaSel: 0, aberta: -1, rolar: -1, quemSel: 'inventora', editando: null, expSel: { sob: 'bravo', olho: 'neutro', boca: 'feliz' },
   t: 0, tocando: false, comSom: true, desenho: 0,
-  tarefa: null, pedido: null, pergunta: null, nomeNovo: null,
+  tarefa: null, pergunta: null, nomeNovo: null,
 }
 let versao = 0; const ouvintes = new Set()
 const assina = f => { ouvintes.add(f); return () => ouvintes.delete(f) }
@@ -57,10 +58,11 @@ addEventListener('beforeunload', e => { if (sujos.size) { salva(); e.preventDefa
 
 // ---------- tarefas demoradas ----------
 export async function acompanha(j) {
-  poe({ tarefa: j })
+  let visto = 0; poe({ tarefa: j })
   try {
     for (;;) {
       const s = await api('tarefas/' + j.id); poe({ tarefa: s })
+      if (s.mudou > visto) { visto = s.mudou; await recarrega(s.chave) } // mostra cada etapa assim que fica pronta
       if (s.estado === 'erro') throw new Error(s.erro)
       if (s.estado !== 'rodando') return s.estado === 'cancelado' ? null : s.resultado ?? {}
       await new Promise(r => setTimeout(r, 500))
@@ -78,9 +80,21 @@ export async function envia(tipo, arq, extra = {}, id = E.P.id) {
   const r = await acompanha(await api(`projetos/${id}/arquivo?${new URLSearchParams({ tipo, nome: arq.name, ...extra })}`, 'POST', arq))
   if (r) await recarrega(id); return r
 }
-export const pede = tenta(async (tarefa, titulo, extra = {}) => {
-  await salva(); const { texto } = await api(`projetos/${E.P.id}/ia`, 'POST', { tarefa, ...extra }); poe({ pedido: { tarefa, titulo, extra, texto } })
-})
+const PRONTO = { ideias: 'Histórias prontas. Escolha uma.', roteiro: 'Roteiro pronto.', cenas: 'Cenas prontas. Veja na prévia.', personagem: 'Personagem criado.', objeto: 'Objeto criado.', critica: 'Crítica pronta.', publicar: 'Título e descrição prontos.' }
+/** O Claude faz e a resposta já entra no projeto. */
+export async function pede(tarefa, extra = {}) {
+  const id = E.P.id, tinha = E.P.elenco; await salva(); const r = await acompanha(await api(`projetos/${id}/ia`, 'POST', { tarefa, ...extra })); if (!r) return
+  if (tarefa === 'cenas') E.aberta = -1
+  await recarrega(id); toast.success(PRONTO[tarefa])
+  const novo = tarefa === 'personagem' && E.P?.id === id && Object.keys(E.P.elenco).find(k => !(k in tinha)); if (novo) poe({ editando: novo, quemSel: novo })
+}
+const acabou = (id, r) => {
+  if (!r?.tudo) return
+  toast.success(`O Claude terminou ${E.P?.id === id ? 'este vídeo' : 'o outro vídeo'}. ${r.voz ? 'Confira o rascunho.' : r.semVoz ? '' : 'Confira o rascunho e grave a voz no passo 6.'}`, { duration: 9000 }); if (r.semVoz) erra(`O rascunho ficou sem voz. ${r.semVoz} Depois, gere no passo 6.`); if (E.P?.id !== id) return
+  abrePasso(7); setTimeout(() => document.querySelector('main video')?.closest('section').scrollIntoView(), 300) // o vídeo pronto primeiro, os ajustes depois
+}
+/** Do assunto ao rascunho, no vídeo aberto. O que já existe fica como está. */
+export async function fazTudo() { const id = E.P.id; acabou(id, await faz('tudo')) }
 
 // ---------- prévia: tempo e som ----------
 const audio = new Audio(); let urlSom = '', agendado = false, ultimo = 0
@@ -109,13 +123,20 @@ export function vai(s) { E.t = Math.max(0, Math.min(E.tl.duracao - .01, s)); if 
 export const meio = c => c.a + (c.b - c.a) * .6
 export const vaiCena = i => { const c = E.tl.cenas[i]; if (c) vai(meio(c)) }
 
+// ---------- vozes do Voicebox ----------
+export const buscaVozes = async () => poe({ vozes: (await api('vozes').catch(() => ({ vozes: null }))).vozes })
+const espera = s => s < 50 ? 'menos de 1 min' : `uns ${Math.round(s / 60)} min`
+/** Opções para escolher a voz. `letras` é o tamanho do texto, para estimar a espera. */
+export const opsVozes = letras => (E.vozes || []).map(v => [v.id, v.nome + (!v.pronta ? ' (modelo não baixado)' : v.ritmo ? ` (${espera(v.ritmo * letras)})` : '')])
+export const vozPadrao = id => (E.vozes || []).find(v => v.id === id)?.id || E.vozes?.find(v => v.pronta)?.id || ''
+
 // ---------- navegação ----------
 export function abrePasso(n) { history.replaceState(null, '', `#/${E.P.id}/${n}`); poe({ passo: n }) }
 async function abreProjeto(id, n) {
   if (E.tocando) toca(false); await salva(); const P = await api('projetos/' + id); sujos.clear()
   Object.assign(E, { P, t: 0, cenaSel: 0, aberta: -1, editando: null, salvo: 'Salvo', tela: 'mesa', quemSel: P.elenco[E.quemSel] ? E.quemSel : Object.keys(P.elenco)[0], passo: n >= 1 && n <= 9 ? n : [1, 2, 3, 4, 5, 6, 7, 8, 9].find(i => !P.feitos[i]) || 9 })
   calcula(); preparaSom(); abrePasso(E.passo)
-  if (P.tarefa && E.tarefa?.id !== P.tarefa) tenta(acompanha)({ id: P.tarefa, texto: 'Continuando', progresso: 0 }).then(() => recarrega(id))
+  if (P.tarefa && E.tarefa?.id !== P.tarefa) tenta(acompanha)({ id: P.tarefa, texto: 'Continuando', progresso: 0 }).then(async r => { await recarrega(id); acabou(id, r) })
 }
 export async function inicio() {
   if (E.tocando) toca(false); await salva()
@@ -130,5 +151,6 @@ export function comeca() {
   addEventListener('hashchange', rota)
   addEventListener('keydown', e => { if (e.code === 'Space' && E.P && e.target === document.body) { e.preventDefault(); toca() } })
   document.fonts.load('40px "Lilita One"').then(() => { if (E.P) redesenhaTudo() })
+  buscaVozes(); addEventListener('focus', buscaVozes) // quem foi abrir o Voicebox e voltou já encontra as vozes
   api('sistema').then(sis => poe({ sis })).catch(() => {}); api('biblioteca').then(bib => poe({ bib })).catch(() => {}); rota()
 }

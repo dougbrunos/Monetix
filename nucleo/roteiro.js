@@ -1,11 +1,11 @@
 // Do texto ao tempo: palavras, cenas, legendas e a onda da história.
-export const RITMO = 3.2            // palavras por segundo de uma fala rápida, usado enquanto não há voz gravada
+export const RITMO = 2.6            // palavras por segundo de quem conta um caso, usado enquanto não há voz gravada
 export const separa = t => (t || '').trim().split(/\s+/).filter(Boolean)
 export const frases = t => (t || '').match(/[^.!?…]+[.!?…]*/g)?.map(s => s.trim()).filter(Boolean) || []
 const limpa = p => p.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
 
-/** Roteiro → pedaços de 2 a 3 segundos, cortando em pontuação sempre que dá. */
-export function divideCenas(texto, segundos = 2.5) {
+/** Roteiro → pedaços de 3 a 5 segundos, cortando em pontuação sempre que dá. */
+export function divideCenas(texto, segundos = 3.8) {
   const alvo = segundos * RITMO, saida = []
   for (const f of frases(texto)) {
     const partes = f.split(/(?<=[,;:])\s+/).flatMap(p => {
@@ -54,8 +54,8 @@ export function alinha(roteiro, ouvidas, duracao) {
 const estimadas = lista => {
   let t = .15
   return lista.map(p => {
-    const d = (.12 + .045 * p.length) * 1.02, a = t
-    t += d + (/[.!?…]$/.test(p) ? .28 : /[,;:]$/.test(p) ? .12 : 0)
+    const d = (.12 + .045 * p.length) * 1.12, a = t
+    t += d + (/[.!?…]$/.test(p) ? .5 : /[,;:]$/.test(p) ? .12 : 0)
     return { t: p, a, b: a + d }
   })
 }
@@ -92,6 +92,25 @@ export function legendas(palavras, max = 3, letras = 17) {
 
 const FORTE = /\b(nunca|ningu[eé]m|morr\w*|mort\w*|guerra|explod\w*|ca[ií]u|cortou|roub\w*|venceu|perdeu|imposs\w*|absurd\w*|louc\w*|medo|sumiu|de repente|pior|maior|milh[õo]es|mil|fogo|sozinh\w*|proibi\w*|pres[oa]|fugi\w*|matar|matou|errado)\b/gi
 const VIRADA = /\b(s[óo] que|mas|por[ée]m|at[ée] que|de repente|foi a[ií])\b/i
+/** Como cada trecho é dito: velocidade, altura da voz (semitons) e volume (dB). */
+export const TONS = {
+  normal:   { nome: 'Normal',   ritmo: 1,    altura: 0,    volume: 0 },
+  calmo:    { nome: 'Calmo',    ritmo: .93,  altura: -.3,  volume: -.5 },
+  animado:  { nome: 'Animado',  ritmo: 1.05, altura: .8,   volume: 1 },
+  tenso:    { nome: 'Tenso',    ritmo: 1.07, altura: .4,   volume: .8 },
+  segredo:  { nome: 'Segredo',  ritmo: .88,  altura: -.8,  volume: -2.5 },
+  surpresa: { nome: 'Surpresa', ritmo: .94,  altura: 1.1,  volume: 1.2 },
+  grave:    { nome: 'Grave',    ritmo: .9,   altura: -1,   volume: 0 },
+}
+/** Tom e pausa de cada cena. O que não foi marcado sai do texto: respiro antes da virada e antes do final. */
+export function direcao(cenas) {
+  const fim = cenas.length - 1, vira = c => VIRADA.test(c.texto)
+  return cenas.map((c, i) => {
+    const t = c.texto.trim(), base = /…$|\.\.\.$/.test(t) ? .8 : /[?!]$/.test(t) ? .65 : /\.$/.test(t) ? .5 : /[,;:]$/.test(t) ? .28 : 0
+    const tom = c.tom || (i === fim ? 'grave' : vira(c) ? 'segredo' : /\?$/.test(t) ? 'surpresa' : (t.match(FORTE)?.length || 0) > 1 ? 'tenso' : 'normal')
+    return { tom, pausa: c.pausa ?? (base && i < fim ? base + (i + 1 === fim || vira(cenas[i + 1]) ? .35 : 0) : 0) }
+  })
+}
 /** A onda da história: tensão de 0 a 1 por frase. É uma heurística de texto, serve para comparar roteiros. */
 export function onda(texto) {
   const F = frases(texto)
@@ -108,7 +127,7 @@ export function onda(texto) {
 export function confereRoteiro(texto) {
   const F = frases(texto), n = separa(texto).length, v = F.findIndex((f, i) => i && VIRADA.test(f))
   return [
-    { ok: n > 0 && n <= 90, t: `${n} de 90 palavras`, dica: 'Corte o que não vira imagem.' },
+    { ok: n >= 100 && n <= 160, t: `${n} palavras. O ideal é de 110 a 150, cerca de 1 minuto`, dica: n > 160 ? 'Corte o que não vira imagem.' : 'Conte com mais calma: diga como foi, quem viu, o que sentiram.' },
     { ok: F.length > 0 && separa(F[0]).length <= 16, t: 'Absurdo logo na primeira frase, curta', dica: 'Comece pela imagem estranha, sem contexto. Até 16 palavras.' },
     { ok: /\b(1[0-9]{3}|20\d\d)\b/.test(F.slice(0, 4).join(' ')), t: 'Ano logo no começo', dica: 'Diga onde e quando nas primeiras frases.' },
     { ok: v > 0 && v / F.length >= .25 && v / F.length <= .85, t: 'Virada no meio: "só que..."', dica: 'A virada funciona melhor depois que o problema cresceu.' },

@@ -10,7 +10,7 @@ import { CAMERAS, EFEITOS, TROCAS } from '../nucleo/cena.js'
 import { LUGARES } from '../nucleo/mundo.js'
 import { OBJETOS } from '../nucleo/objetos.js'
 import { EXPRESSOES, GESTOS } from '../nucleo/personagem.js'
-import { separa } from '../nucleo/roteiro.js'
+import { TONS, direcao, separa } from '../nucleo/roteiro.js'
 import { Campos, CenaTela, Escolhe, Fila, Marca, Nota, Numero, Texto, nomes } from './campos.jsx'
 import { E, confirma, muda, poe, vaiCena, virg } from './estado.js'
 
@@ -21,7 +21,7 @@ const Grupo = ({ titulo, children }) => <div className="grid gap-3"><h3 classNam
 const Linha = p => <div className="grid grid-cols-[repeat(auto-fit,minmax(118px,1fr))] items-end gap-3 rounded-lg border p-3" {...p} />
 
 function Edicao({ c, i }) {
-  const m = fn => muda('cenas', p => { fn(p.cenas[i]) }), campo = k => v => m(q => { q[k] = v }), ator = (k, n) => v => m(q => { q.atores[k][n] = v }), objeto = (k, n) => v => m(q => { q.objetos[k][n] = v }), n = separa(c.texto).length
+  const m = fn => muda('cenas', p => { fn(p.cenas[i]) }), campo = k => v => m(q => { q[k] = v }), ator = (k, n) => v => m(q => { q.atores[k][n] = v }), objeto = (k, n) => v => m(q => { q.objetos[k][n] = v }), n = separa(c.texto).length, auto = direcao(E.P.cenas.map((q, k) => k === i ? { ...q, tom: '', pausa: q.pausa } : q))[i]
   const entra = () => m(q => {
     const ids = Object.keys(E.P.elenco), x = [0, .75, -.75, 1.5, -1.5, 2.2, -2.2, 3].find(x => q.atores.every(a => Math.abs((a.x ?? 0) - x) > .6)) ?? 0
     q.atores.push({ quem: ids.find(k => !q.atores.some(a => a.quem === k)) || ids[0], gesto: 'parado', expressao: 'neutro', depois: null, x, y: null, vira: null })
@@ -41,6 +41,10 @@ function Edicao({ c, i }) {
         <Escolhe rotulo="Câmera" valor={c.camera} ops={nomes(CAMERAS)} ao={campo('camera')} />
         <Escolhe rotulo="Chega na palavra" valor={c.chega} ops={palavras(c, 'Automático')} ao={campo('chega')} />
         <Escolhe rotulo="Passa para a próxima" valor={c.troca} ops={nomes(TROCAS)} ao={campo('troca')} />
+      </Campos>
+      <Campos>
+        <Escolhe rotulo="Tom da fala" valor={c.tom || ''} ops={[['', `Automático (${TONS[auto.tom].nome.toLowerCase()})`], ...nomes(TONS)]} ao={campo('tom')} />
+        <Numero rotulo="Pausa depois (s)" valor={c.pausa ?? auto.pausa} min={0} max={2} ao={campo('pausa')} />
       </Campos>
       <Grupo titulo="Quem está em cena">
         {c.atores.map((a, k) => <Linha key={k}>

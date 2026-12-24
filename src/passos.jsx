@@ -1,6 +1,6 @@
 // Os nove passos. Cada um é uma função que lê E.P (salvo) ou E.V (normalizado) e muda o projeto com muda().
 import { useEffect, useRef, useState } from 'react'
-import { CheckIcon, ChevronDownIcon, MicIcon, SquareIcon } from 'lucide-react'
+import { CheckIcon, ChevronDownIcon, MicIcon, SparklesIcon, SquareIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -20,7 +20,7 @@ import { pinta } from '../nucleo/tela.js'
 import { Arquivo, Campos, Claude, Cor, Desliza, Escolhe, Figura, Fila, Marca, Nota, Pesado, Retrato, Secao, Tela, Texto, cap, nomes, quadroDe } from './campos.jsx'
 import { Cenas } from './cenas.jsx'
 import { Elenco, Objetos } from './elenco.jsx'
-import { E, abrePasso, acompanha, api, arqURL, chave, confirma, envia, erra, faz, feito, meio, muda, pede, poe, recarrega, salva, tenta, toca, vai, vaiCena, virg } from './estado.js'
+import { E, abrePasso, acompanha, api, arqURL, buscaVozes, chave, confirma, envia, erra, faz, fazTudo, feito, meio, muda, opsVozes, pede, poe, recarrega, salva, tenta, toca, vai, vaiCena, virg, vozPadrao } from './estado.js'
 import { Curva, Onda } from './graficos.jsx'
 import { usaPintor } from './palco.jsx'
 
@@ -45,7 +45,8 @@ function Preparar() {
         ['Compilador C++', selo(s.gpp), s.gpp ? `g++ ${s.gpp}. Faz o motor rodar.` : 'Instale com: sudo apt install g++'],
         ['FFmpeg', selo(s.ffmpeg), s.ffmpeg ? `Versão ${s.ffmpeg}. Junta imagens e som em vídeo.` : 'Instale com: sudo apt install ffmpeg'],
         ['uv', selo(s.uv), s.uv ? `Versão ${s.uv}. Roda a transcrição da voz.` : 'Instale em docs.astral.sh/uv. Sem ele, só a transcrição não funciona.'],
-        ['Claude no terminal', s.claude ? selo(true) : <Badge variant="outline">Opcional</Badge>, s.claude ? 'Os pedidos podem ser respondidos direto no painel.' : 'Sem ele, você copia o pedido e cola no aplicativo do Claude.'],
+        ['Claude', s.claude?.entrou ? selo(true) : <Badge variant="destructive">{s.claude ? 'Sem login' : 'Falta'}</Badge>, s.claude?.entrou ? `Usa a sua assinatura${s.claude.plano ? ` ${cap(s.claude.plano)}` : ''}. Os pedidos contam no limite do plano, sem cobrança à parte.` : s.claude ? 'Rode claude no terminal e entre na sua conta.' : 'Instale com: npm install -g @anthropic-ai/claude-code. Depois rode claude e entre na sua conta.'],
+        ['Voicebox', E.vozes ? selo(true) : <Badge variant="outline">Fechado</Badge>, E.vozes ? `Narra com as suas vozes: ${E.vozes.map(v => v.nome).join(', ') || 'nenhuma criada ainda'}.` : 'Abra o aplicativo para gerar a voz sozinho. Sem ele, grave no passo 6.'],
         ['Computador', `${s.nucleos} núcleos`, `${s.livre} GB livres. Dois núcleos ficam de fora para o computador não travar.`],
       ]} /> : <Nota>Conferindo...</Nota>}
       <Fila><Pesado variant="default" ao={testa}>Compilar e testar o motor</Pesado></Fila>
@@ -149,31 +150,32 @@ function Expressoes() {
 }
 
 function Historia() {
-  const H = E.P.historia, m = k => v => muda('historia', p => { p.historia[k] = v }), [assunto, setAssunto] = useState(''), limpo = t => separa(t).join(' ')
+  const H = E.P.historia, m = k => v => muda('historia', p => { p.historia[k] = v }), limpo = t => separa(t).join(' ')
   const mudou = E.V.cenas.length > 0 && limpo(H.texto) !== limpo(E.V.cenas.map(c => c.texto).join(' '))
-  const escreve = i => async () => { muda('historia', p => { Object.assign(p.historia, { titulo: i.titulo, fontes: i.fontes }) }); await pede('roteiro', 'Escrever o roteiro', { assunto: `${i.titulo}. ${i.resumo} (${i.lugar}, ${i.ano})\n${i.fontes}` }) }
+  const escreve = i => async () => { muda('historia', p => { Object.assign(p.historia, { titulo: i.titulo, fontes: i.fontes }) }); await pede('roteiro', { assunto: `${i.titulo}. ${i.resumo} (${i.lugar}, ${i.ano})\n${i.fontes}` }) }
   const monta = async () => {
     if (!limpo(H.texto)) return erra('Escreva o roteiro antes de dividir em cenas.')
     if (E.V.cenas.length && !await confirma('Trocar as cenas atuais?', 'As cenas de agora saem e entram outras, montadas a partir do roteiro.', 'Trocar cenas')) return
     E.aberta = -1; muda('cenas', p => { p.cenas = C.sugereCenas(divideCenas(p.historia.texto), E.V) })
   }
   return <>
-    <Secao titulo="Achar uma história">
-      <Fila className="items-end"><Texto className="min-w-55 flex-1" rotulo="Assunto (opcional)" valor={assunto} ao={setAssunto} dica="invenções, política, futebol, saúde..." /><Claude tarefa="ideias" titulo="Achar histórias reais" extra={{ assunto }}>Achar 10 com o Claude</Claude></Fila>
+    <Secao titulo="Deixar com o Claude" nota="Ele pesquisa, escreve, cria quem faltar no elenco, dirige as cenas, critica, corrige e entrega o rascunho. O que já estiver pronto fica como está.">
+      <Texto rotulo="Assunto (opcional)" valor={H.assunto} ao={m('assunto')} linhas={2} dica="invenções, política, futebol, uma história que você já conhece..." />
+      <Fila><Pesado variant="default" ao={fazTudo}><SparklesIcon />Criar tudo com o Claude</Pesado><Claude tarefa="ideias" extra={{ assunto: H.assunto }}>Achar 10 histórias para eu escolher</Claude></Fila>
       {H.ideias.length > 0 && <Lista>{H.ideias.map((i, k) => <li key={k} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3"><div className="grid min-w-55 flex-1 gap-1 text-sm"><h3 className="font-semibold">{i.titulo}</h3><p>{i.resumo}</p><Nota>{[i.lugar, i.ano].filter(Boolean).join(', ')} {i.fontes.split('\n').filter(u => /^https?:\/\//.test(u)).map((u, n) => <a key={n} href={u} target="_blank" rel="noreferrer" className="mr-2 text-primary underline underline-offset-4">fonte {n + 1}</a>)}</Nota></div><Pesado ao={escreve(i)}>Escrever esta</Pesado></li>)}</Lista>}
     </Secao>
     <Secao titulo="Roteiro">
-      <Texto rotulo="Título de trabalho" valor={H.titulo} ao={m('titulo')} /><Texto rotulo="Texto narrado, até 90 palavras" valor={H.texto} ao={m('texto')} linhas={8} />
-      <Fila><Claude tarefa="roteiro" titulo="Escrever o roteiro">Escrever ou melhorar com o Claude</Claude></Fila>
+      <Texto rotulo="Título de trabalho" valor={H.titulo} ao={m('titulo')} /><Texto rotulo="Texto narrado, de 110 a 150 palavras" valor={H.texto} ao={m('texto')} linhas={8} />
+      <Fila><Claude tarefa="roteiro">Escrever ou melhorar</Claude></Fila>
       <Lista>{confereRoteiro(H.texto).map((c, i) => <Item key={i} selo={<Badge variant={c.ok ? 'secondary' : 'destructive'}>{c.ok ? 'Certo' : 'Ajustar'}</Badge>}>{c.t}{!c.ok && <span className="text-muted-foreground"> {c.dica}</span>}</Item>)}</Lista>
       <div className="grid gap-2"><h3 className="text-sm font-semibold">Onda da história</h3><Onda /><Nota>Cada ponto é uma frase; o vermelho marca a virada. A tensão é uma estimativa pelo texto, boa para comparar roteiros. A linha tracejada é a referência.</Nota></div>
       <Texto rotulo="Fontes, uma por linha" valor={H.fontes} ao={m('fontes')} linhas={2} />
       <Collapsible className="grid gap-4"><CollapsibleTrigger render={<Button variant="ghost" />} className="group -ml-2.5 justify-self-start whitespace-normal"><ChevronDownIcon className="transition-transform group-aria-expanded:rotate-180" />Estudar o roteiro de um canal que você gosta</CollapsibleTrigger>
         <CollapsibleContent className="grid gap-4"><Nota>Transcreva alguns vídeos. O Claude aprende a estrutura, e a onda da referência aparece no gráfico. O texto e a história são seus.</Nota><Arquivo rotulo="Áudio ou vídeo para transcrever" aceita="video/*,audio/*" ao={async f => { if (await envia('transcricao', f)) toast.success('Transcrição pronta.') }} /><Texto rotulo="Transcrições" valor={H.referencia} ao={m('referencia')} linhas={5} /></CollapsibleContent></Collapsible>
     </Secao>
-    <Secao titulo="Cenas" nota="De 2 a 3 segundos cada. Mudar aqui é de graça, então acerte tudo antes de renderizar.">
+    <Secao titulo="Cenas" nota="De 3 a 5 segundos cada. Mudar aqui é de graça, então acerte tudo antes de renderizar.">
       {mudou && <Aviso>O roteiro mudou depois das cenas. O vídeo usa o texto das cenas: divida de novo ou ajuste cada uma.</Aviso>}
-      <Fila><Claude variant="default" tarefa="cenas" titulo="Dirigir as cenas">Dirigir com o Claude</Claude><Button variant="outline" onClick={tenta(monta)}>Montar uma primeira versão sozinho</Button></Fila><Cenas />
+      <Fila><Claude variant="default" tarefa="cenas">Dirigir com o Claude</Claude><Button variant="outline" onClick={tenta(monta)}>Montar uma primeira versão sozinho</Button></Fila><Cenas />
     </Secao>
   </>
 }
@@ -193,17 +195,27 @@ function Gravador({ manda }) {
 function Voz() {
   const [cortar, setCortar] = useState(true), [modelo, setModelo] = useState('small'), texto = useRef(null), { P, V, tl } = E, L = V.legenda, m = k => v => muda('legenda', p => { p.legenda[k] = v }), voz = V.voz?.ouvidas && V.voz
   usaPintor(texto, el => el.querySelectorAll('[data-a]').forEach(w => w.classList.toggle('bg-atual', E.t >= +w.dataset.a && E.t < +w.dataset.b)))
-  const manda = async (f, id = P.id) => { const r = await envia('voz', f, { cortar: cortar ? 1 : 0, modelo }, id); if (r) { if (E.P?.id === id) feito(6); toast.success(`${r.palavras} palavras marcadas em ${virg(r.duracao)} s.`) } }
+  const manda = async (f, id = P.id) => { const r = await envia('voz', f, { cortar: cortar ? 1 : 0, modelo }, id); if (r) { if (E.P?.id === id) feito(6); toast.success(conta(r)) } }
+  const conta = r => `${r.palavras} palavras marcadas em ${virg(r.duracao)} s.`, letras = (V.cenas.map(c => c.texto).join(' ') || V.historia.texto).length, narrador = vozPadrao(V.narrador)
+  const gera = async () => { if (voz && !await confirma('Trocar a voz atual?', 'A gravação antiga continua guardada na pasta entrada deste vídeo.', 'Gerar outra voz')) return; await faz('voz', conta, { narrador, modelo }) }
   return <>
     <Secao titulo="Seu texto"><div ref={texto}>{tl.palavras.length ? <p className="max-w-[34em] text-xl/relaxed">{tl.palavras.map((w, i) => <span key={i}><span data-a={w.a} data-b={w.b} className="rounded-sm">{w.t}</span> </span>)}</p> : <Vazio texto="O roteiro ainda está vazio." acao="Escrever a história" passo={5} />}</div></Secao>
-    <Secao titulo="Gravação">
+    <Secao titulo="Gerar com o Voicebox" nota="A voz lê o texto acima de uma vez. O tempo de espera é uma estimativa pelo que este computador já gerou.">
+      {E.vozes?.length ? <Fila className="items-end gap-4"><div className="w-64"><Escolhe rotulo="Voz" valor={narrador} ops={opsVozes(letras)} ao={v => muda('narrador', p => { p.narrador = v })} /></div><Pesado variant="default" disabled={!narrador || !letras} ao={gera}>Gerar a voz</Pesado></Fila>
+        : <Fila><Nota>{E.vozes ? 'O Voicebox ainda não tem nenhuma voz. Crie uma nele e volte aqui.' : 'O Voicebox está fechado. Abra o aplicativo e volte aqui.'}</Nota><Button variant="outline" onClick={buscaVozes}>Procurar de novo</Button></Fila>}
+    </Secao>
+    <Secao titulo="Gravar ou enviar">
       <Fila><Gravador manda={manda} /><span className="text-sm text-muted-foreground">ou envie um arquivo:</span><Arquivo className="w-auto max-w-72" aria-label="Arquivo de voz" aceita="audio/*,video/*" ao={f => manda(f)} /></Fila>
       <Fila className="items-end gap-5"><Marca rotulo="Cortar as pausas longas" valor={cortar} ao={setCortar} /><div className="w-60"><Escolhe rotulo="Transcrição" valor={modelo} ops={[['small', 'Rápida'], ['medium', 'Média'], ['large-v3', 'Mais precisa, bem mais lenta']]} ao={setModelo} /></div></Fila>
+    </Secao>
+    <Secao titulo="Voz do vídeo">
       {voz ? <>
-        <audio key={arqURL('voz.wav')} controls src={arqURL('voz.wav')} className="w-full" /><p className="text-sm">{voz.ouvidas.length} palavras em {virg(voz.duracao)} s.</p>
+        <audio key={arqURL('voz.wav')} controls src={arqURL('voz.wav')} className="w-full" /><p className="text-sm">{voz.nome && `${voz.nome}: `}{voz.ouvidas.length} palavras em {virg(voz.duracao)} s.</p>
         {V.cenas.length > 0 && Math.abs(voz.ouvidas.length - tl.palavras.length) > tl.palavras.length * .25 && <Aviso>A gravação e o texto das cenas têm tamanhos bem diferentes. Confira se é a gravação certa.</Aviso>}
-        <div><Button variant="destructive" onClick={tenta(async () => { await api('projetos/' + P.id, 'PATCH', { voz: null }); await recarrega() })}>Descartar gravação</Button></div>
-      </> : <Nota>Sem gravação, o painel estima o tempo de cada palavra. Dá para seguir e gravar depois.</Nota>}
+        <div className="grid gap-5 @xl:grid-cols-2"><Desliza rotulo="Velocidade da fala" valor={V.fala.ritmo} min={.75} max={1.3} passo={.01} mostra={pc} ao={v => muda('fala', p => { p.fala = { ...V.fala, ritmo: v } })} /><Desliza rotulo="Tamanho das pausas" valor={V.fala.pausas} min={0} max={2} passo={.05} mostra={pc} ao={v => muda('fala', p => { p.fala = { ...V.fala, pausas: v } })} /></div>
+        <Fila><Pesado disabled={!V.cenas.length} ao={() => faz('ritmo', conta)}>Aplicar ritmo e tom</Pesado><Nota>Refaz em segundos, sem gerar a voz de novo. O tom e a pausa de cada cena ficam no passo 5.</Nota></Fila>
+        <div><Button variant="destructive" onClick={tenta(async () => { await api('projetos/' + P.id, 'PATCH', { voz: null }); await recarrega() })}>Descartar a voz</Button></div>
+      </> : <Nota>Sem voz, o painel estima o tempo de cada palavra. Dá para seguir e cuidar disso depois.</Nota>}
     </Secao>
     <Secao titulo="Legenda" nota="Fique acima de 76%: embaixo ficam os botões do Shorts e do Reels."><Marca rotulo="Mostrar legenda" valor={L.ligada} ao={m('ligada')} /><div className="grid gap-5 @xl:grid-cols-3"><Desliza rotulo="Palavras por vez" valor={L.max} min={1} max={4} passo={1} mostra={String} ao={m('max')} /><Desliza rotulo="Altura na tela" valor={L.y} min={.3} max={.82} passo={.01} mostra={pc} ao={m('y')} /><Desliza rotulo="Tamanho" valor={L.tamanho} min={.5} max={1.6} passo={.05} mostra={vezes} ao={m('tamanho')} /></div></Secao>
   </>
@@ -225,7 +237,7 @@ function Rascunho() {
     </Secao>
     <Secao titulo="Revisão automática">{R.length ? <Lista>{R.map((r, i) => <Item key={i} selo={<Badge variant={r.grave ? 'destructive' : 'outline'}>{r.grave ? 'Corrigir' : 'Olhar'}</Badge>} acao={r.cena >= 0 && <Button variant="ghost" size="sm" onClick={() => { poe({ aberta: r.cena, rolar: r.cena }); abrePasso(5); vaiCena(r.cena) }}>Abrir cena</Button>}>{r.cena >= 0 && `Cena ${r.cena + 1}. `}{r.t}</Item>)}</Lista> : <Nota>{V.cenas.length ? 'Nada a corrigir pelas regras do painel.' : 'A revisão começa quando houver cenas.'}</Nota>}</Secao>
     <Secao titulo="Diretor chato" nota={`O Claude olha um quadro de cada cena e aponta o que está mais feio, com o ajuste pronto.${K ? ` Rodada ${K.rodada} de 2.` : ''}`}>
-      <Fila>{K?.rodada >= 2 ? <><Nota>As duas rodadas já foram. Mais que isso gasta e melhora pouco.</Nota><Button variant="ghost" onClick={() => muda('critica', p => { p.critica = null })}>Recomeçar</Button></> : <Claude tarefa="critica" titulo="Crítica do diretor">{K ? 'Pedir a segunda rodada' : 'Pedir crítica'}</Claude>}</Fila>
+      <Fila>{K?.rodada >= 2 ? <><Nota>As duas rodadas já foram. Mais que isso gasta e melhora pouco.</Nota><Button variant="ghost" onClick={() => muda('critica', p => { p.critica = null })}>Recomeçar</Button></> : <Claude tarefa="critica">{K ? 'Pedir a segunda rodada' : 'Pedir crítica'}</Claude>}</Fila>
       {K?.problemas?.length > 0 && <Lista>{K.problemas.map((q, i) => <Item key={i} selo={`Cena ${q.cena + 1}`} acao={q.feito ? <Badge variant="secondary">Aplicado</Badge> : <Button variant="outline" size="sm" disabled={!q.ajuste || !P.cenas[q.cena]} onClick={() => aplica(q, i)}>Aplicar ajuste</Button>}>{q.problema}</Item>)}</Lista>}
     </Secao>
     <Secao titulo="Suas correções" nota="O que você anotar aqui entra em todos os próximos pedidos ao Claude e no modelo do canal.">
@@ -244,7 +256,7 @@ function Final() {
       {P.arquivos['render/mix.wav'] > 0 && <audio key={arqURL('render/mix.wav')} controls src={arqURL('render/mix.wav')} className="w-full" />}
     </Secao>
     <Secao titulo="Vídeo final" nota={`${C.FORMATOS[V.formato].join(' × ')}, 24 quadros por segundo, ${virg(tl.duracao)} s.`}>
-      {!V.voz?.ouvidas && <Aviso>Este vídeo ainda não tem voz gravada.</Aviso>}
+      {!V.voz?.ouvidas && <Aviso>Este vídeo ainda não tem voz.</Aviso>}
       <Fila><Pesado variant="default" ao={async () => { if (await faz('final', r => `Vídeo pronto ${desenhadas(r)}`)) feito(8) }}>Renderizar vídeo final</Pesado>{pronto && <Baixar arq="final.mp4" nome={P.id + '.mp4'}>Baixar vídeo</Baixar>}</Fila>{pronto && <Video arq="final.mp4" />}
     </Secao>
     {V.cenas.length > 0 && <Secao titulo="Refazer uma cena" nota="Cena alterada já é refeita sozinha. Use aqui só para forçar."><Fila className="gap-1.5">{V.cenas.map((_, i) => <Button key={i} variant="outline" size="icon" aria-label={`Refazer a cena ${i + 1}`} onClick={() => { muda('cenas', p => { p.cenas[i].versao = (p.cenas[i].versao || 0) + 1 }); toast(`A cena ${i + 1} será redesenhada no próximo render.`) }}>{i + 1}</Button>)}</Fila></Secao>}
@@ -259,13 +271,13 @@ function Canal() {
       <Fila className="items-end"><Texto className="min-w-55 flex-1" rotulo="Nome do canal ou modelo" valor={K.nome} ao={m('nome')} /><Button onClick={tenta(async () => { await salva(); const r = await api(`projetos/${P.id}/modelo`, 'POST', { nome: K.nome || '' }); feito(9); setPasta(r.pasta) })}>Salvar modelo</Button></Fila>
       <div role="status">{pasta && <Alert><CheckIcon /><AlertDescription className="grid gap-3"><p>Modelo salvo. Escolha-o ao criar o próximo vídeo. A mesma pasta é uma skill do Claude: para ele produzir vídeos sozinho, copie-a para a pasta de skills.</p><pre className="overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap text-foreground">{`mkdir -p ~/.claude/skills && cp -r "${pasta}" ~/.claude/skills/`}</pre></AlertDescription></Alert>}</div>
     </Secao>
-    <Secao titulo="Fazer de uma vez" nota="Com o modelo pronto, basta a história e a voz: o painel divide as cenas que faltarem, cria o som, renderiza o rascunho e revisa. Faça uns três vídeos antes de pedir dez, e corrija o que se repetir."><Fila><Pesado ao={() => faz('tudo', r => `Rascunho pronto em ${virg(r.segundos)} s, com ${r.revisao} pontos para revisar no passo 7.`)}>Montar o rascunho completo</Pesado></Fila></Secao>
+    <Secao titulo="Fazer de uma vez" nota="O Claude completa o que faltar neste vídeo, da história ao rascunho. Faça uns três vídeos antes de pedir dez, e corrija o que se repetir."><Fila><Pesado ao={fazTudo}><SparklesIcon />Completar com o Claude</Pesado></Fila></Secao>
     <Secao titulo="Foto do canal">
       <Fila className="items-end gap-4"><div className="w-52"><Escolhe rotulo="Personagem" valor={quem} ops={nomes(E.V.elenco)} ao={setQuem} /></div><Cor rotulo="Fundo" valor={cor} ao={m('cor')} /><Pesado ao={() => faz('avatar', 'Foto pronta.', { quem, cor })}>Criar foto</Pesado></Fila>
       {P.arquivos['avatar.png'] > 0 && <Fila className="gap-4"><img src={arqURL('avatar.png')} alt="Foto do canal" className="size-36 rounded-full" /><Baixar arq="avatar.png" nome="foto-do-canal.png">Baixar foto</Baixar></Fila>}
     </Secao>
     <Secao titulo="Publicar">
-      <Texto rotulo="Título" valor={K.titulo} ao={m('titulo')} /><Texto rotulo="Descrição" valor={K.descricao} ao={m('descricao')} linhas={3} /><Texto rotulo="Hashtags" valor={K.hashtags} ao={m('hashtags')} /><Fila><Claude tarefa="publicar" titulo="Título e descrição">Escrever com o Claude</Claude></Fila>
+      <Texto rotulo="Título" valor={K.titulo} ao={m('titulo')} /><Texto rotulo="Descrição" valor={K.descricao} ao={m('descricao')} linhas={3} /><Texto rotulo="Hashtags" valor={K.hashtags} ao={m('hashtags')} /><Fila><Claude tarefa="publicar">Escrever com o Claude</Claude></Fila>
       <div className="grid gap-2 text-sm"><h3 className="font-semibold">Calendário sugerido</h3><Nota>Dois vídeos por semana para começar. Use os curtos para descobrir qual história o público gosta e transforme a melhor em um vídeo longo.</Nota><ul className="list-disc pl-5">{datas.map(d => <li key={d}>{d}</li>)}</ul></div>
     </Secao>
   </>
@@ -278,7 +290,7 @@ export const PASSOS = [
   ['Traço', 'Acerte o traço em um quadro só', 'Compare com a referência e ajuste uma coisa de cada vez: traço, cor, luz e sombra. Só aprove quando gostar.', Traco],
   ['Expressões', 'Dê expressão ao personagem', 'Olho, sobrancelha e boca são peças soltas. Misture à vontade e capriche na sobrancelha: ela sozinha muda a cara.', Expressoes],
   ['História', 'Escreva a história e divida em cenas', 'Um absurdo real na primeira frase, um problema que cresce, um "só que" e uma surpresa no final.', Historia],
-  ['Voz', 'Grave a voz e marque cada palavra', 'Fale um pouco mais rápido que o normal, de uma vez só. A voz decide o tempo de cada cena, da legenda e da boca.', Voz],
+  ['Voz', 'Gere ou grave a voz', 'Deixe o Voicebox narrar ou grave você, contando como se fosse para um amigo. A voz decide o tempo de cada cena, da legenda e da boca.', Voz],
   ['Rascunho', 'Anime o rascunho', 'A câmera nunca para: um movimento começa antes de o outro acabar. Depois, critique em até duas rodadas.', Rascunho],
   ['Final', 'Ponha o som e renderize', 'Cada cena vira um arquivo. Ficou ruim na quatro? Só a quatro é refeita.', Final],
   ['Canal', 'Guarde o processo para o próximo vídeo', 'O modelo leva estilo, personagens, expressões, movimentos, som e as correções que você pediu.', Canal],

@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { CheckIcon } from 'lucide-react'
-import { toast } from 'sonner'
+import { CheckIcon, SparklesIcon } from 'lucide-react'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Toaster } from '@/components/ui/sonner'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import './estilo.css'
-import { Escolhe, Fila, Texto } from './campos.jsx'
-import { E, abrePasso, acompanha, api, arqURL, comeca, confirma, erra, feito, inicio, muda, poe, recarrega, tenta, usa } from './estado.js'
+import { Escolhe, Fila, Nota, Pesado, Texto } from './campos.jsx'
+import { E, abrePasso, api, comeca, confirma, feito, inicio, muda, opsVozes, poe, tenta, usa, vozPadrao } from './estado.js'
 import { Palco, Tempo } from './palco.jsx'
 import { PASSOS } from './passos.jsx'
 
@@ -28,16 +26,24 @@ const Topo = () => (
 )
 
 function Inicio() {
-  const [nome, setNome] = useState(''), [formato, setFormato] = useState('vertical'), [modelo, setModelo] = useState('')
-  const cria = tenta(async e => { e.preventDefault(); const p = await api('projetos', 'POST', { nome, formato, modelo: modelo || undefined }); location.hash = '/' + p.id })
+  const [assunto, setAssunto] = useState(''), [formato, setFormato] = useState('vertical'), [modelo, setModelo] = useState(''), [voz, setVoz] = useState(() => localStorage.voz || '')
+  const narrador = voz === 'eu' ? 'eu' : vozPadrao(voz), trocaVoz = v => { setVoz(v); localStorage.voz = v }, trocaModelo = id => { setModelo(id); const n = E.modelos.find(m => m.id === id)?.narrador; if (n) setVoz(n) }
+  const cria = async tudo => {
+    const p = await api('projetos', 'POST', { nome: assunto.trim().slice(0, 80) || 'Novo vídeo', assunto, formato, modelo: modelo || undefined, narrador: narrador || undefined })
+    try { if (tudo) await api(`projetos/${p.id}/tarefa`, 'POST', { tipo: 'tudo', novo: true }) } finally { location.hash = `/${p.id}${tudo ? '/5' : ''}` }
+  }
   const apaga = p => tenta(async () => { if (await confirma(`Mover "${p.nome}" para a lixeira?`, 'A pasta fica guardada em projetos/.lixeira.', 'Mover para a lixeira')) { await api('projetos/' + p.id, 'DELETE'); await inicio() } })
   return (
     <main className="overflow-auto"><div className="mx-auto grid max-w-6xl gap-8 px-6 py-10">
       <div className="grid gap-2"><h1 className="text-2xl font-semibold tracking-tight">{E.videos.length ? 'Seus vídeos' : 'Crie seu primeiro vídeo animado'}</h1>
         {!E.videos.length && <p className="max-w-[68ch] text-muted-foreground">O painel leva você em nove passos: preparar o computador, definir o estilo, acertar o traço, dar expressão, escrever a história, gravar a voz, animar, renderizar e guardar tudo para o próximo.</p>}</div>
-      <Card><CardContent><form onSubmit={cria} className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_150px_190px_auto]">
-        <Texto rotulo="Nome do novo vídeo" valor={nome} ao={setNome} dica="A eleição do rinoceronte" /><Escolhe rotulo="Formato" valor={formato} ops={[['vertical', 'Em pé'], ['horizontal', 'Deitado']]} ao={setFormato} /><Escolhe rotulo="Começar de" valor={modelo} ops={[['', 'Do zero'], ...E.modelos.map(m => [m.id, m.nome])]} ao={setModelo} /><Button type="submit">Criar vídeo</Button>
-      </form></CardContent></Card>
+      <Card><CardContent className="grid gap-4">
+        <Texto rotulo="Sobre o que é o vídeo?" valor={assunto} ao={setAssunto} linhas={2} dica="A eleição do rinoceronte em São Paulo. Se deixar vazio, o Claude escolhe uma história real." />
+        <Fila className="items-end gap-4"><div className="w-36"><Escolhe rotulo="Formato" valor={formato} ops={[['vertical', 'Em pé'], ['horizontal', 'Deitado']]} ao={setFormato} /></div><div className="w-48"><Escolhe rotulo="Começar de" valor={modelo} ops={[['', 'Do zero'], ...E.modelos.map(m => [m.id, m.nome])]} ao={trocaModelo} /></div>
+          <div className="w-56"><Escolhe rotulo="Voz" valor={narrador || 'eu'} ops={[...opsVozes(780), ['eu', 'Eu gravo depois']]} ao={trocaVoz} /></div>
+          <Pesado variant="default" ao={() => cria(true)}><SparklesIcon />Criar tudo com o Claude</Pesado><Button variant="outline" onClick={tenta(() => cria(false))}>Montar passo a passo</Button></Fila>
+        {E.vozes === null && <Nota>Para o vídeo já sair narrado, abra o Voicebox e volte aqui.</Nota>}
+      </CardContent></Card>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-5">{E.videos.map(p => <li key={p.id}><Card className="relative pt-0 hover:ring-foreground/25 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
         <div className="grid h-40 place-items-center overflow-hidden bg-muted text-sm text-muted-foreground">{p.capa ? <img src={`/arq/${p.id}/${p.capa}?v=${p.mudado}`} alt="" className="w-120 max-w-none self-start justify-self-start" /> : 'Ainda sem quadros'}</div>
         <CardHeader><CardTitle><a href={`#/${p.id}`} className="outline-none after:absolute after:inset-0">{p.nome}</a></CardTitle></CardHeader>
@@ -71,24 +77,6 @@ function Mesa() {
   )
 }
 
-/** Pedido ao Claude: direto pelo terminal, por copiar e colar, ou por arquivo, que o painel fica esperando. */
-function Pedido({ pedido: { tarefa, titulo, extra, texto } }) {
-  const [resposta, setResposta] = useState(''), [copiado, setCopiado] = useState(false), id = E.P.id, direto = E.sis?.claude, critica = tarefa === 'critica'
-  const fecha = () => poe({ pedido: null }), chama = o => api(`projetos/${id}/ia`, 'POST', { tarefa, ...o })
-  const pronto = async () => { fecha(); if (tarefa === 'cenas') E.aberta = -1; await recarrega(id); toast.success('Resposta aplicada ao projeto.') }
-  useEffect(() => { let vivo = true; const r = setInterval(async () => { try { const x = await chama({ modo: 'espera' }); if (vivo && !x.nada) await pronto() } catch (e) { if (vivo) erra(e.message) } }, 2500); return () => { vivo = false; clearInterval(r) } }, [])
-  return (
-    <DialogContent className="max-h-[88dvh] overflow-auto sm:max-w-2xl">
-      <DialogHeader><DialogTitle>{titulo}</DialogTitle><DialogDescription>{direto ? 'O Claude está instalado no terminal e pode responder direto aqui, usando o seu plano. Ou copie o pedido.' : 'Copie o pedido e cole no Claude. Se ele puder gravar arquivos neste computador, a resposta entra aqui sozinha.'}</DialogDescription></DialogHeader>
-      {direto && <div><Button onClick={tenta(async () => { fecha(); if (await acompanha(await chama({ modo: 'claude', ...extra }))) await pronto() })}>Pedir ao Claude</Button></div>}
-      <pre tabIndex={0} className="max-h-64 overflow-auto rounded-lg border bg-muted/50 p-3 font-mono text-xs whitespace-pre-wrap">{texto}</pre>
-      <Fila><Button variant={direto ? 'outline' : 'default'} onClick={async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true) } catch { erra('Não consegui copiar. Selecione o texto e use Ctrl+C.') } }}>{copiado ? 'Copiado' : 'Copiar pedido'}</Button>{critica && <a className={cn(buttonVariants({ variant: 'outline' }))} href={arqURL('folha.jpg', Date.now())} download="folha.jpg">Baixar a folha de quadros</a>}</Fila>
-      {critica && <p className="text-muted-foreground">No chat do navegador, anexe a folha de quadros junto com o pedido.</p>}
-      <Texto rotulo="Resposta do Claude" valor={resposta} ao={setResposta} linhas={5} dica="{ ... }" />
-      <DialogFooter><Button variant="outline" onClick={fecha}>Fechar</Button><Button variant={direto ? 'outline' : 'default'} onClick={tenta(async () => { if (!resposta.trim()) throw new Error('Cole a resposta do Claude antes de aplicar.'); await chama({ modo: 'resposta', texto: resposta }); await pronto() })}>Aplicar resposta</Button></DialogFooter>
-    </DialogContent>
-  )
-}
 function Pergunta() {
   const ultima = useRef({}), p = ultima.current = E.pergunta || ultima.current, responde = v => { E.pergunta?.resolve(v); poe({ pergunta: null }) }
   return <AlertDialog open={!!E.pergunta} onOpenChange={v => !v && responde(false)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{p.titulo}</AlertDialogTitle><AlertDialogDescription>{p.texto}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => responde(true)}>{p.acao}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
@@ -99,7 +87,7 @@ function Painel() {
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] lg:h-dvh">
       <Topo />{E.tela === 'inicio' ? <Inicio /> : E.tela === 'mesa' && <Mesa />}
-      <Dialog open={!!E.pedido && !!E.P} onOpenChange={v => !v && poe({ pedido: null })}>{E.pedido && E.P && <Pedido key={E.pedido.texto} pedido={E.pedido} />}</Dialog><Pergunta /><Toaster position="top-center" />
+      <Pergunta /><Toaster position="top-center" />
     </div>
   )
 }

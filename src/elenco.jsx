@@ -11,9 +11,9 @@ import { E, api, chave, muda, poe, tenta, virg } from './estado.js'
 
 const GRADE = 'grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2'
 const guarda = (tipo, id, o) => tenta(async () => { poe({ bib: await api(`biblioteca/${tipo}/${chave(id)}`, 'PUT', o) }); toast.success(`${o.nome} está na biblioteca e entra nos próximos vídeos.`) })
-function Descreva({ rotulo, dica, tarefa, titulo }) {
+function Descreva({ rotulo, dica, tarefa }) {
   const [ideia, setIdeia] = useState('')
-  return <Fila className="items-end"><Texto className="min-w-55 flex-1" rotulo={rotulo} valor={ideia} ao={setIdeia} dica={dica} /><Claude tarefa={tarefa} titulo={titulo} extra={{ assunto: ideia }}>Criar com o Claude</Claude></Fila>
+  return <Fila className="items-end"><Texto className="min-w-55 flex-1" rotulo={rotulo} valor={ideia} ao={setIdeia} dica={dica} /><Claude tarefa={tarefa} extra={{ assunto: ideia }}>Criar com o Claude</Claude></Fila>
 }
 
 export function Elenco() {
@@ -34,7 +34,7 @@ export function Elenco() {
         <Fila><Button onClick={guarda('personagens', id, f)}>Guardar na biblioteca</Button><Button variant="outline" onClick={duplica}>Duplicar</Button><Button variant="destructive" disabled={Object.keys(elenco).length < 2} onClick={tira}>Tirar deste vídeo</Button></Fila>
       </div>
     </div>}
-    <Descreva rotulo="Descreva um personagem novo" dica="um padeiro alto e desconfiado" tarefa="personagem" titulo="Criar personagem" />
+    <Descreva rotulo="Descreva um personagem novo" dica="um padeiro alto e desconfiado" tarefa="personagem" />
   </>
 }
 
@@ -49,6 +49,6 @@ export function Objetos() {
       {Object.entries(E.P.objetos).map(([k, o]) => <Figura key={k} title="Guardar na biblioteca" onClick={guarda('objetos', k, o)}><ObjetoTela o={o} />{o.nome}</Figura>)}
       {Object.entries(OBJETOS).map(([k, o]) => <div key={k} className="grid gap-1 p-1.5 pb-2 text-center text-sm"><ObjetoTela o={o} />{o.nome}</div>)}
     </div>
-    <Descreva rotulo="Descreva um objeto novo" dica="um elevador antigo de madeira" tarefa="objeto" titulo="Criar objeto" />
+    <Descreva rotulo="Descreva um objeto novo" dica="um elevador antigo de madeira" tarefa="objeto" />
   </>
 }

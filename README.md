@@ -22,28 +22,41 @@ O painel só atende este computador. Para usar outra porta: `PORTA=4400 npm star
 2. **Estilo.** Mede um vídeo de referência em números (cores, traço, luz, câmera, cortes) ou parte de um estilo pronto.
 3. **Traço.** Acerta um quadro só e monta a biblioteca de personagens e objetos.
 4. **Expressões.** Sobrancelha, olho e boca separados, piscada, exagero e bounce.
-5. **História.** Roteiro de até 90 palavras, onda da história e cenas de 2 a 3 segundos.
-6. **Voz.** Grava ou recebe um áudio e marca o tempo de cada palavra. A voz comanda cena, legenda e boca.
+5. **História.** Roteiro de cerca de 1 minuto, onda da história e cenas de 3 a 5 segundos, cada uma com o seu tom de fala.
+6. **Voz.** Gera a narração no Voicebox, grava ou recebe um áudio, e marca o tempo de cada palavra. A voz comanda cena, legenda e boca.
 7. **Rascunho.** Meio tamanho, câmera contínua, revisão automática e crítica em até duas rodadas.
 8. **Final.** 1080p a 24 quadros por segundo, com som. Só a cena alterada é refeita.
 9. **Canal.** Guarda tudo como modelo para o próximo vídeo e cria foto, título e descrição.
 
 ## Claude
 
-Os botões "com o Claude" funcionam de três jeitos, com o mesmo resultado:
+O painel usa o [Claude Code](https://claude.com/claude-code) deste computador, com a sua assinatura. Não precisa de chave de API: os pedidos contam no limite do seu plano.
 
-- com o Claude Code instalado (`claude` no terminal), o painel pede direto;
-- sem ele, copie o pedido, cole no Claude e traga a resposta;
-- se o Claude puder gravar arquivos aqui, a resposta entra sozinha pela pasta `respostas` do vídeo.
+```bash
+npm install -g @anthropic-ai/claude-code
+claude   # entre na sua conta uma vez
+```
 
-O modelo salvo no passo 9 também é uma skill: copie a pasta para `~/.claude/skills`.
+**Criar tudo com o Claude** vai do assunto ao rascunho: pesquisa a história, escreve o roteiro, cria personagens e objetos que faltarem, dirige as cenas, olha os quadros, corrige e escreve título e descrição. Com o Voicebox aberto, a voz também sai pronta. Cada etapa é salva, então dá para cancelar e continuar depois.
+
+Cada passo também tem o seu botão, para pedir uma coisa de cada vez. Para escolher o modelo: `MONETIX_CLAUDE=sonnet npm start`.
+
+O modelo de canal salvo no passo 9 também é uma skill: copie a pasta para `~/.claude/skills`.
+
+## Voz
+
+Com o [Voicebox](https://voicebox.sh) aberto, o painel usa as vozes que você já criou nele. Escolha a voz na tela inicial ou no passo 6; sem escolha, vale a mais usada em português. A lista mostra a espera estimada: vozes clonadas demoram minutos sem placa de vídeo, as do Kokoro levam segundos.
+
+A voz gerada passa por uma direção: cada cena tem um tom (calmo, tenso, segredo...) e uma pausa, marcados pelo Claude ou por você no passo 5. No passo 6, **Aplicar ritmo e tom** refaz isso em segundos, sem gerar a voz de novo.
+
+O painel procura o Voicebox em `http://127.0.0.1:17493`. Para outro endereço: `VOICEBOX_URL=http://127.0.0.1:5000 npm start`.
 
 ## Terminal
 
 ```bash
 node painel.js nova "Nome do vídeo" --modelo meu-canal
-node painel.js voz ID gravacao.m4a
-node painel.js tudo ID        # cenas, som, rascunho e folha de quadros
+node painel.js voz ID gravacao.m4a   # sem o arquivo, o Voicebox narra
+node painel.js tudo ID        # o Claude faz o que faltar, da história ao rascunho
 node painel.js revisa ID      # aponta problemas sem gastar crédito
 node painel.js final ID
 npm test
