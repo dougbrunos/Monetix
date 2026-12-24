@@ -9,7 +9,7 @@ const PERTO = .25, NIVEIS = [0, 2.5, 5, 9, 15, 24]
 const CEUS = {
   dia:   { alto: '#3f8fd0', baixo: '#cfeaf2', nevoa: '#cfe4ea', nuvem: '#ffffff', banho: null },
   tarde: { alto: '#6b4f96', baixo: '#ffb066', nevoa: '#f3b48a', nuvem: '#ffd9b8', banho: ['#ff8a4a', .13] },
-  noite: { alto: '#141a40', baixo: '#3c4f8c', nevoa: '#34437a', nuvem: '#55659c', banho: ['#1c2658', .42] },
+  noite: { alto: '#141a40', baixo: '#3c4f8c', nevoa: '#34437a', nuvem: '#55659c', banho: ['#1c2658', .27] },
 }
 
 export class Palco {
@@ -147,7 +147,7 @@ export const LUGARES = {
     P.pinturaDoCeu(3); P.serra(280, 26, '#b9785f', 14); P.chao('#dfa066', '#efc08a')
     const R = sorte(8); for (const [x, y, l, a] of [[-52, 95, 34, 24], [46, 110, 44, 31], [4, 150, 30, 20]]) P.bloco(x, y, 0, l, 18, a, '#c96a45', { giro: 12, w: .3, det: (ops, em, w) => { for (let h = 4; h < a; h += 5) P.poli(ops, [em(0, h), em(w, h + .8), em(w, h + 1.9), em(0, h + 1.1)], '#e08c5c', { dist: 60 }) } })
     for (let i = 0; i < 24; i++) { const x = (R() - .5) * 24, y = -4 + R() * 20, a = R() * 3, q = .5 + R(); P.noChao([[x, y], [x + Math.cos(a) * q, y + Math.sin(a) * q], [x + Math.cos(a) * q + .05, y + Math.sin(a) * q + .04]], '#b5714a') }
-    for (const [x, y, e] of [[-3.7, 5, 1.25], [4.4, 7, 1.5], [-8, 14, 1.7], [9, 16, 1.5]]) P.objeto('cacto', x, y, e); pedras(P, '#c4835c', [-8, 8, 4, 12], 9, 5, .7); pedras(P, '#b57450', [-2.8, -1.7, -1.8, -1.2], 2, 9, .55); tufos(P, '#c9a052', [1.8, 2.9, -1.8, -1], 3, 7, .6)
+    for (const [x, y, e] of [[-3.7, 5, 1.25], [4.4, 7, 1.5], [-8, 14, 1.7], [9, 16, 1.5]]) P.objeto('cacto', x, y, e); pedras(P, '#c4835c', [-8, 8, 4, 12], 9, 5, .7); pedras(P, '#b57450', [-2.8, -1.7, -1.8, -1.2], 2, 9, .55)
   } },
   interior: { nome: 'Sala', f(P) {
     P.semNevoa = true; P.chao('#a8683f'); for (let y = -7; y < 6; y += .55) P.noChao([[-9, y], [9, y], [9, y + .03], [-9, y + .03]], '#7d4a2e')

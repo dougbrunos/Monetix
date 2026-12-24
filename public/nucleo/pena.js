@@ -53,7 +53,7 @@ export class Pena {
   linha(p, w, cor, o = {}) { this.ops.push({ ab: 1, p: this.pts(p), c: cor ? this.cor(cor, o.fiel ? 0 : this.e.fidelidade) : this.contorno(), w: w * this.esc * (cor ? 1 : this.e.traco), a: o.a ?? 1 }); return this }
   /** Membro ou cano: risco grosso com contorno. */
   tubo(p, w, cor, o = {}) {
-    this.linha(p, w + (o.w ?? .05) * 1.7 * this.e.traco)
+    this.linha(p, w / this.e.traco + (o.w ?? .05) * 1.7)          // linha() já aplica o traço do estilo
     this.linha(p, w, cor, o)
     if (this.e.tons > 1 && !o.plano) this.move(this.e.lx * w * .2, this.e.ly * w * .2).linha(p, w * .4, mistura(naPaleta(cor, this.e.paleta, o.fiel ? 0 : this.e.fidelidade), this.e.brilho, .22), { fiel: 1 })
     return this

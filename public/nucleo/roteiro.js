@@ -75,18 +75,18 @@ export function linhaDoTempo(p) {
 
 const GRUDA = /^(o|a|os|as|um|uma|de|do|da|dos|das|e|em|no|na|nos|nas|que|com|por|pra|para|ao|à|se|seu|sua|não)$/i
 /** Legenda: até `max` palavras por vez, quebrando em pontuação. Artigo e preposição não ficam sozinhos no fim. */
-export function legendas(palavras, max = 3) {
+export function legendas(palavras, max = 3, letras = 17) {
   const saida = []
   let g = []
   const fecha = () => { if (g.length) saida.push({ t: g.map(p => p.t).join(' '), a: g[0].a, b: g.at(-1).b }); g = [] }
   palavras.forEach((p, i) => {
-    if (g.length >= max) fecha()
+    if (g.length >= max || g.length && [...g, p].map(q => q.t).join(' ').length > letras) fecha()
     else if (g.length === max - 1 && max > 1 && GRUDA.test(p.t) && i < palavras.length - 1) fecha()
     g.push(p)
     if (/[.!?…,;:]$/.test(p.t)) fecha()
   })
   fecha()
-  saida.forEach((l, i) => { const prox = saida[i + 1]; l.b = prox && prox.a - l.b < .5 ? prox.a : l.b + .15 })
+  saida.forEach((l, i) => { l.a = Math.max(saida[i - 1]?.b ?? 0, Math.min(l.a, l.b - .3)); const prox = saida[i + 1]; l.b = prox && prox.a - l.b < .5 ? prox.a : l.b + .15 })
   return saida
 }
 

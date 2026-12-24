@@ -154,7 +154,7 @@ async function rota(req, res, u) {
   if (d === 'ia' && M === 'POST') {
     const x = await corpo(req), p = abre(c); if (!Object.hasOwn(ia.PEDIDOS, x.tarefa)) throw new Erro('Pedido desconhecido.')
     const caixa = join(dir, 'respostas', x.tarefa + '.json')
-    if (x.modo === 'resposta') return muda(c, ia.aplica(p, x.tarefa, ia.lerJSON(x.texto)))
+    if (x.modo === 'resposta') { let r; try { r = ia.aplica(p, x.tarefa, ia.lerJSON(x.texto)) } catch (e) { throw new Erro(e.message) } return muda(c, r) }
     if (x.modo === 'espera') { if (!existsSync(caixa)) return { nada: true }; const t = readFileSync(caixa, 'utf8'); let r; try { r = ia.lerJSON(t) } catch { if (Date.now() - statSync(caixa).mtimeMs < 4000) return { nada: true }; renameSync(caixa, caixa + '.ruim'); throw new Erro('O arquivo de resposta veio incompleto. Peça ao Claude para gravar de novo.') } renameSync(caixa, caixa + '.lida'); return muda(c, ia.aplica(p, x.tarefa, r)) }
     if (x.tarefa === 'critica') { if (!p.cenas.length) throw new Erro('Ainda não há cenas para criticar.'); await folhaDasCenas(p, c) }
     mkdirSync(join(dir, 'respostas'), { recursive: true }); const extra = { ...x, folha: join(dir, 'folha.jpg') }

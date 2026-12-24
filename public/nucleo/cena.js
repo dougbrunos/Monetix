@@ -49,7 +49,7 @@ export function normaliza(p) {
     estilo: normalizaEstilo(p.estilo), referencias: Array.isArray(p.referencias) ? p.referencias : [],
     expressao: { exagero: num(x.exagero, .3, 2, 1.25), bounce: num(x.bounce, 0, .4, .14), piscar: num(x.piscar, 1.5, 8, 3.5), atraso: num(x.atraso, 0, .6, .2) },
     movimento: { curva: Array.isArray(m.curva) && m.curva.length === 4 ? m.curva.map((v, i) => num(v, i % 2 ? -.5 : 0, i % 2 ? 1.5 : 1, .5)) : typeof m.curva === 'string' ? m.curva : 'chegada', sobreposicao: num(m.sobreposicao, 0, 1.5, .7), deriva: num(m.deriva, 0, .4, .14), mao: num(m.mao, 0, 1, .35) },
-    legenda: { max: Math.round(num(l.max, 1, 4, 3)), y: num(l.y, .3, .82, .66), tamanho: num(l.tamanho, .5, 1.6, 1), ligada: l.ligada !== false },
+    legenda: { max: Math.round(num(l.max, 1, 4, 3)), y: num(l.y, .3, .82, p.formato === 'horizontal' ? .82 : .66), tamanho: num(l.tamanho, .5, 1.6, 1), ligada: l.ligada !== false },
     som: { clima: um(s.clima, CLIMAS, 'travesso'), musica: num(s.musica, -40, 0, -20), efeitos: num(s.efeitos, -40, 0, -10), pausa: s.pausa !== false },
     historia: { texto: txt(h.texto), titulo: txt(h.titulo, 160), fontes: txt(h.fontes), referencia: txt(h.referencia, 8000), ideias: Array.isArray(h.ideias) ? h.ideias.slice(0, 20) : [] },
     correcoes: Array.isArray(p.correcoes) ? p.correcoes : [], canal: obj(p.canal),
@@ -76,7 +76,7 @@ export function avanco(p, t, d, chega) {
 export function camera(p, tl, i, t, W, H) {
   const c = p.cenas[i], d = tl.cenas[i].b - tl.cenas[i].a, mv = CAMERAS[c.camera], ps = c.atores.map((a, k) => { const [x, y] = lugarDoAtor(c, k); return [x + passeio(a, t, d), y] }), obs = c.objetos.filter(o => o.y < 4 && Math.abs(o.x) < 5)
   let x0 = 1e9, x1 = -1e9, y = 0; for (const [x, yy] of ps) { x0 = Math.min(x0, x - .75); x1 = Math.max(x1, x + .75); y += yy / ps.length }
-  if (!ps.length || c.camera === 'geral') for (const o of obs) { const l = ((OBJETOS[o.tipo] || p.objetos[o.tipo])?.largura || 1) * o.esc / 2, x = o.x + o.anda * (t - d / 2); x0 = Math.min(x0, x - l); x1 = Math.max(x1, x + l); if (!ps.length) y += o.y / obs.length }
+  if (c.camera !== 'detalhe') for (const o of obs) { const l = ((p.objetos[o.tipo] || OBJETOS[o.tipo])?.largura || 1) * o.esc * (ps.length ? .36 : .55), x = o.x + o.anda * (t - d / 2); x0 = Math.min(x0, x - l); x1 = Math.max(x1, x + l); if (!ps.length) y += o.y / obs.length }
   if (x0 > x1) x0 = -1.2, x1 = 1.2
   const f = W < H ? W * 1.12 : H * 1.2, D = Math.min(9, Math.max(W < H ? 3.0 : 2.7, (x1 - x0 + .2) * f / (W * .94))), u = avanco(p, t, d, quando(c, tl, i, c.chega || c.efeito.palavra, .6)), v = mv.de.map((a, k) => mix(a, mv.ate[k], u)), az = v[1] * Math.PI / 180, dist = D * v[0], ta = tl.cenas[i].a + t, mao = p.movimento.mao * .022 * dist, cx = (x0 + x1) / 2 + v[3], alvoZ = c.camera === 'detalhe' ? 1.5 : 1.2
   const C = [cx + Math.sin(az) * dist + mao * Math.sin(ta * 1.9), y - Math.cos(az) * dist, v[2] * (dist > 4.5 ? dist / 4.5 : 1) + mao * Math.sin(ta * 2.6 + 1)]
@@ -94,7 +94,7 @@ function efeito(P, p, c, t, d, q, W, H, textos) {
   const cabeca = () => { const v = P.ve([topo[0], topo[1], topo[2] + .28]); return v[2] > .3 ? P.tela(v) : [W / 2, H * .3] }
   if (e.tipo === 'impacto' && s < .28) P.placa(topo[0], topo[1] - .1, 1, z => { const g = [], k = mola(s / .2, .1); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = (i % 2 ? .75 : 1.55 + R() * .5) * k; g.push(Math.cos(a) * r, Math.sin(a) * r) } z.forma(g, '#ffd447', { plano: 1, a: .9 }); z.forma(g.map(n => n * .6), '#fffdf0', { plano: 1, w: 0 }) }, 1, { recuo: .3 })
   if (e.tipo === 'impacto' || e.tipo === 'texto') { if (e.texto || e.tipo === 'texto') grita((e.texto || e.palavra || 'Opa!').toUpperCase(), W / 2, H * .24, Math.min(W * .19, W * 1.35 / Math.max(4, (e.texto || e.palavra || 'Opa!').length)), '#ffd447') }
-  if (e.tipo === 'exclama' || e.tipo === 'duvida') { const [x, y] = cabeca(); grita(e.tipo === 'exclama' ? '!' : '?', x + W * .02, Math.max(H * .09, y - H * .035), W * .2, e.tipo === 'exclama' ? '#ff5a45' : '#ffd447') }
+  if (e.tipo === 'exclama' || e.tipo === 'duvida') { const [x, y] = cabeca(); grita(e.tipo === 'exclama' ? '!' : '?', x + W * .02, Math.max(Math.min(W, H) * .15, y - H * .035), Math.min(W, H) * .2, e.tipo === 'exclama' ? '#ff5a45' : '#ffd447') }
   if (e.tipo === 'ideia' && some > 0) P.placa(topo[0] + .1, topo[1] - .05, topo[2] + .5, z => { z = z.escala(Math.max(.05, mola(s / .4, .2)) * .8); z.mancha(0, .3, 1.1, 1.1, '#ffe98a', .8 * some); z.forma(suave([-.12, 0, .12, 0, .3, .38, 0, .72, -.3, .38]), '#ffe066', { a: some, fiel: 1 }); z.forma([-.12, 0, .12, 0, .1, -.16, -.1, -.16], '#8b93a4', { a: some, k: .03 }); z.linha([-.05, .04, -.07, .3, .07, .3, .05, .04], .025) })
   if (e.tipo === 'poeira' && s < 1.4) for (let i = 0; i < 9; i++) { const a = R() * 6.28, r = (.3 + R() * .9) * (1 - Math.exp(-s * 4)), k = (.16 + R() * .22) * (1 + s), al = .8 * Math.max(0, 1 - s / 1.4); P.placa(topo[0] + Math.cos(a) * r, topo[1] + Math.sin(a) * r * .5 - .1, .1 + s * .25 * R(), z => z.forma(suave([-1, 0, -.7, .8, .1, 1.05, .85, .7, 1, 0, .2, -.35]), '#ead2ac', { a: al * .7, w: 0, k: .3 }), k) }
   if (e.tipo === 'confete' || e.tipo === 'papeis') for (let i = 0; i < 46; i++) { const x = (R() - .5) * 5, y = -.4 + R() * 3.4, v = 1 + R(), z0 = e.tipo === 'confete' ? 4.8 - s * v * 1.15 + R() * 1.5 : .3 + s * (3.4 + R() * 2) - s * s * 1.5, g = t * 200 * v + i * 40, cs = ['#d9483b', '#f0b93a', '#2f7f95', '#5f9e54', '#8c4a7c']; if (z0 > 0) P.placa(x + Math.sin(t * 3 + i) * .2, y, z0, z => z.gira(g).escala(1, .35 + .65 * Math.abs(Math.sin(t * 5 + i))).forma(e.tipo === 'confete' ? [-.05, -.08, .05, -.08, .05, .08, -.05, .08] : [-.13, -.17, .13, -.17, .13, .17, -.13, .17], e.tipo === 'confete' ? cs[i % 5] : '#fbf6e8', { plano: 1, w: e.tipo === 'confete' ? 0 : .02, fiel: 1 })) }
@@ -130,7 +130,11 @@ export function montaQuadro(p, tl, t, W, H) {
   return { cab, camadas, textos, cena: i }
 }
 const fr1 = t => Math.round(t * FPS) * 13 + 5
-export const legendasDo = (p, tl) => p.legenda.ligada ? legendas(tl.palavras, p.legenda.max) : []
+const letras = p => Math.round((p.formato === 'vertical' ? 17 : 34) / p.legenda.tamanho)
+export const legendasDo = (p, tl) => p.legenda.ligada ? legendas(tl.palavras, p.legenda.max, letras(p)) : []
+export const corpoLegenda = (p, W, H) => (W < H ? W * .108 : H * .085) * p.legenda.tamanho
+/** Palavra comprida demais encolhe para caber na tela. */
+export const encolhe = (p, t) => Math.min(1, letras(p) * 1.1 / t.length)
 /** Ficha: personagem sozinho, para o editor, a biblioteca e o avatar. */
 export function montaFicha(f, estilo, W, H, { expr = 'neutro', vira = 0, gesto = 'parado', t = 9, cfg = { exagero: 1.25, bounce: .14 }, rosto: perto, trocas } = {}) {
   const a = estilo.luz * Math.PI / 180, e = { ...estilo, lx: Math.cos(a), ly: Math.sin(a), sombraChao: true }, ops = [], k = perto ? Math.min(W, H) / 1.75 : H / 3.7, P = new Pena(ops, e, [k, 0, 0, -k, W / 2, perto ? H / 2 + 2.28 * k * (f.altura || 1) : H * .93])
@@ -168,7 +172,7 @@ export function revisa(p, tl) {
 // ---------- primeira versão das cenas, sem IA ----------
 const PISTAS = { lugar: [[/fazend|campo|trigo|planta|gado|boi|vaca/i, 'campo'], [/deserto|seca|areia|guerra|ex[ée]rcito/i, 'deserto'], [/mar|navio|barco|porto|praia|ilha/i, 'porto'], [/floresta|mata|selva|[áa]rvore/i, 'floresta'], [/teatro|palco|p[úu]blico|plateia|feira|show/i, 'palco'], [/casa|sala|quarto|escrit[óo]rio|museu|carta|livro/i, 'interior'], [/pra[çc]a|prefeit|elei[çc]|voto|pol[íi]tic|govern/i, 'praca'], [/cidade|rua|pr[ée]dio|s[ãa]o paulo|rio/i, 'cidade']],
   rosto: [[/riu|riram|piada|rindo|engra[çc]/i, 'rindo', 'ri'], [/medo|susto|explod|caiu|de repente|socorro/i, 'assustado', 'susto'], [/morr|trist|perdeu|chor|sozinh/i, 'triste', 'chora'], [/ganhou|venceu|consegui|festa|campe[ãa]/i, 'feliz', 'comemora'], [/ideia|invent|pens|descobr|plano/i, 'esperto', 'pensa'], [/mandou|ordem|proib|exigiu|gritou/i, 'gritando', 'ordena'], [/ningu[ée]m|duvid|ser[áa]|estranh/i, 'desconfiado', 'cruza'], [/raiva|briga|guerra|contra/i, 'bravo', 'aponta'], [/fug|corre/i, 'assustado', 'corre']],
-  objeto: [[/rinoceronte/i, 'rino', 1.9, 1.6], [/voto|elei|urna|c[ée]dula/i, 'urna', 1.2, .4], [/emu|avestruz|p[áa]ssaro|ave\b/i, 'ave', 1.5, 1], [/caminh[ãa]o/i, 'caminhao', 1.6, 2.6], [/carro/i, 'carro', 1.4, 2.4], [/barco|navio/i, 'barco', 1.5, 4], [/bal[ãa]o|dirig[íi]vel|voar|voo/i, 'dirigivel', 1.5, 7, 3], [/dinheiro|tesouro|ouro/i, 'bau', 1.2, .5], [/papel|carta|documento|lei/i, 'papeis', 1.2, .5], [/m[áa]quina|engrenagem|invento/i, 'engrenagem', 1.3, .8], [/c[ãa]o|cachorro/i, 'cachorro', 1.1, .3], [/pr[êe]mio|trof[ée]u|campe/i, 'trofeu', 1, .2], [/hora|tempo|rel[óo]gio/i, 'relogio', 1.4, 1.4]] }
+  objeto: [[/rinoceronte|cacareco/i, 'rino', 1.25, 1.5], [/voto|elei|urna|c[ée]dula/i, 'urna', 1.2, .4], [/emu|avestruz|p[áa]ssaro|ave\b/i, 'ave', 1.5, 1], [/caminh[ãa]o/i, 'caminhao', 1.1, 2.4], [/carro/i, 'carro', 1.1, 2], [/barco|navio/i, 'barco', 1.5, 4], [/bal[ãa]o|dirig[íi]vel|voar|voo/i, 'dirigivel', 1.5, 7, 3], [/dinheiro|tesouro|ouro/i, 'bau', 1.2, .5], [/papel|carta|documento|lei/i, 'papeis', 1.2, .5], [/m[áa]quina|engrenagem|invento/i, 'engrenagem', 1.3, .8], [/c[ãa]o|cachorro/i, 'cachorro', 1.1, .3], [/pr[êe]mio|trof[ée]u|campe/i, 'trofeu', 1, .2], [/hora|tempo|rel[óo]gio/i, 'relogio', 1.4, 1.4]] }
 export function sugereCenas(textos, p) {
   const nomes = Object.keys(p.elenco), voltas = ['rasante', 'aproxima', 'desliza_dir', 'orbita', 'sobe', 'desliza_esq', 'detalhe', 'afasta', 'desce'], S = textos.join(' ')
   let lugar = PISTAS.lugar.find(([r]) => r.test(S))?.[1] || 'cidade', heroi = nomes[0]
