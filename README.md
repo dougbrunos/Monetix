@@ -8,10 +8,11 @@ Precisa de Node 22 ou mais novo, um compilador C++, FFmpeg e [uv](https://docs.a
 
 ```bash
 sudo apt install g++ ffmpeg
+npm install   # só na primeira vez
 npm start
 ```
 
-Abra http://localhost:4321. O passo 1 confere o que falta. Não há `npm install`: o projeto não tem dependências.
+Abra http://localhost:4321. O passo 1 confere o que falta.
 
 O painel só atende este computador. Para usar outra porta: `PORTA=4400 npm start`.
 
@@ -55,10 +56,23 @@ npm test
 | `projetos/` | um vídeo por pasta; os apagados vão para `projetos/.lixeira` |
 | `modelos/` | modelos de canal |
 | `biblioteca/` | personagens, objetos e estilos guardados |
-| `public/nucleo/` | o desenho: o navegador e o vídeo final usam o mesmo código |
+| `src/` | a interface, em React com [shadcn/ui](https://ui.shadcn.com); os componentes ficam em `src/components/ui` |
+| `nucleo/` | o desenho: o navegador e o vídeo final usam o mesmo código |
 | `motor/` | o motor em C++ que pinta os quadros |
 | `lib/` | render, som, voz, medidas e pedidos ao Claude |
 
-As três primeiras ficam fora do Git. Para guardá-las em outro lugar, use `MONETIX_DADOS=/caminho`.
+## Mexer na interface
+
+`npm start` monta a interface em `dist/` e abre o painel. Para montar de novo a cada arquivo salvo, deixe `npm run dev` rodando em outro terminal e recarregue a página.
+
+```bash
+npx shadcn@latest add tooltip   # traz mais um componente
+```
+
+As cores e os cantos ficam no começo de `src/estilo.css`.
+
+## Seus dados
+
+`projetos/`, `modelos/` e `biblioteca/` ficam fora do Git. Para guardá-las em outro lugar, use `MONETIX_DADOS=/caminho`.
 
 A fonte das legendas é a Lilita One, com licença OFL em `public/fontes/OFL.txt`.

@@ -1,9 +1,9 @@
 // node --test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { alinha, divideCenas, legendas, linhaDoTempo, separa } from './public/nucleo/roteiro.js'
-import { CAMERAS, medeCamera, montaQuadro, normaliza, revisa, sugereCenas } from './public/nucleo/cena.js'
-import { LUGARES } from './public/nucleo/mundo.js'
+import { alinha, divideCenas, legendas, linhaDoTempo, separa } from './nucleo/roteiro.js'
+import { CAMERAS, medeCamera, montaQuadro, normaliza, revisa, sugereCenas } from './nucleo/cena.js'
+import { LUGARES } from './nucleo/mundo.js'
 import { aplica, lerJSON } from './lib/ia.js'
 import { empacota } from './lib/motor.js'
 

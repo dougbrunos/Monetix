@@ -4,6 +4,31 @@
   "private": true,
   "type": "module",
   "description": "Painel local que monta vídeos animados por código, passo a passo",
-  "engines": { "node": ">=22" },
-  "scripts": { "start": "node painel.js", "test": "node --test" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prestart": "vite build --logLevel warn",
+    "start": "node painel.js",
+    "dev": "vite build --watch",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shadcn": "^4.24.1",
+    "sonner": "^2.0.8",
+    "tw-animate-css": "^1.5.0"
+  }
 }

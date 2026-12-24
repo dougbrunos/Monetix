@@ -4,3 +4,4 @@ modelos/
 biblioteca/
 motor/motor
 motor/motor.[0-9]*
+dist/

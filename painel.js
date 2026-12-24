@@ -10,10 +10,10 @@ import { mixa } from './lib/som.js'
 import { trataVoz, transcreve } from './lib/voz.js'
 import { aplicaMedidas, estiloEmTexto, mede } from './lib/estilo.js'
 import * as ia from './lib/ia.js'
-import { ESTILOS, montaFicha, montaQuadro, normaliza, normalizaEstilo, novoProjeto, revisa, sugereCenas } from './public/nucleo/cena.js'
-import { divideCenas, linhaDoTempo } from './public/nucleo/roteiro.js'
-import { ELENCO } from './public/nucleo/personagem.js'
-import { rgb } from './public/nucleo/tinta.js'
+import { ESTILOS, montaFicha, montaQuadro, normaliza, normalizaEstilo, novoProjeto, revisa, sugereCenas } from './nucleo/cena.js'
+import { divideCenas, linhaDoTempo } from './nucleo/roteiro.js'
+import { ELENCO } from './nucleo/personagem.js'
+import { rgb } from './nucleo/tinta.js'
 
 const DADOS = process.env.MONETIX_DADOS || RAIZ, PROJ = join(DADOS, 'projetos'), MOD = join(DADOS, 'modelos'), BIB = join(DADOS, 'biblioteca'), PORTA = +process.env.PORTA || 4321
 class Erro extends Error { constructor(m, c = 400) { super(m); this.codigo = c } }
@@ -123,7 +123,7 @@ async function teste({ ctl, aviso }) {
   aviso(.4, 'Desenhando 1 segundo de vídeo com um núcleo'); const um = await mede(1); aviso(.8, `E agora com ${NUCLEOS}`); return { um, todos: await mede(NUCLEOS), nucleos: NUCLEOS }
 }
 const corpo = async (req, max = 8e6) => { const b = []; let n = 0; for await (const c of req) { if ((n += c.length) > max) throw new Erro('Mensagem grande demais.', 413); b.push(c) } try { return JSON.parse(Buffer.concat(b).toString() || '{}') } catch { throw new Erro('Não entendi os dados enviados.') } }
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.wav': 'audio/wav', '.md': 'text/markdown; charset=utf-8' }
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.wav': 'audio/wav', '.md': 'text/markdown; charset=utf-8' }
 function serve(req, res, raiz, rel) {
   const arq = limpaCaminho(join(raiz, rel)); if (!arq.startsWith(raiz + sep) || !existsSync(arq) || !statSync(arq).isFile()) throw new Erro('Arquivo não encontrado.', 404)
   const n = statSync(arq).size, h = { 'content-type': TIPOS[extname(arq)] || 'application/octet-stream', 'cache-control': 'no-cache', 'accept-ranges': 'bytes' }, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
@@ -134,7 +134,7 @@ const resumo = id => { const p = le(join(PROJ, id, 'projeto.json')), tem = a => 
 async function rota(req, res, u) {
   const M = req.method, [a, b, c, d, e] = u.pathname.split('/').filter(Boolean).map(decodeURIComponent)
   if (a === 'arq' && M === 'GET') return serve(req, res, pasta(b), u.pathname.split('/').slice(3).map(decodeURIComponent).join('/'))
-  if (a !== 'api') { if (M !== 'GET') throw new Erro('Não encontrado.', 404); return serve(req, res, join(RAIZ, 'public'), a ? decodeURIComponent(u.pathname) : 'index.html') }
+  if (a !== 'api') { if (M !== 'GET') throw new Erro('Não encontrado.', 404); if (!existsSync(join(RAIZ, 'dist/index.html'))) throw new Erro('A interface ainda não foi montada. Abra o painel com: npm start', 503); return serve(req, res, join(RAIZ, 'dist'), a ? decodeURIComponent(u.pathname) : 'index.html') }
   if (b === 'sistema') return M === 'POST' ? mostra(comeca('sistema', 'Teste do motor', teste)) : sistema()
   if (b === 'tarefas') { const t = tarefas.get(c); if (!t) throw new Erro('Tarefa não encontrada.', 404); if (M === 'DELETE') cancela(t); return mostra(t) }
   if (b === 'biblioteca') { if (M === 'PUT') guarda(c, d, await corpo(req)); else if (M === 'DELETE') { if (!['personagens', 'objetos', 'estilos'].includes(c) || !ID.test(d)) throw new Erro('Nome inválido.'); rmSync(join(BIB, c, d + '.json'), { force: true }) } return biblioteca() }
